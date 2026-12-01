@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaçoBot — Missões de Repetição</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F4FA; --ink:#1B2140; --muted:#666D92; --card:#FFFFFF; --line:#DCE1EF;
+  --orange:#FF7A2F; --orange-soft:#FFE7D9;
+  --teal:#0FA38F; --teal-soft:#D5F4EE;
+  --violet:#6A55E0; --violet-soft:#E6E1FF;
+  --wall:#2C3357; --floor:#E8ECF7; --trail:#CFF0E9;
+  --ok:#14A44D; --bad:#E5484D;
+  --r:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Nunito',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Baloo 2','Nunito',sans-serif;margin:0;line-height:1.1}
+
+/* ---------- topo ---------- */
+header{display:flex;align-items:center;gap:20px;padding:12px 24px;background:var(--ink);color:#fff;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .bot{font-size:34px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.3))}
+.logo h1{font-size:30px;letter-spacing:.5px}
+.logo h1 span{color:var(--orange)}
+.logo small{display:block;font-size:12px;opacity:.7;font-weight:700;letter-spacing:.4px}
+nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+nav button{background:transparent;border:2px solid transparent;color:#fff;font-weight:800;font-size:15px;padding:9px 16px;border-radius:999px;opacity:.75}
+nav button:hover{opacity:1}
+nav button.on{background:#fff;color:var(--ink);opacity:1}
+
+main{padding:20px 24px 40px;max-width:1440px;margin:0 auto}
+.view{display:none}
+.view.on{display:block}
+.card{background:var(--card);border-radius:var(--r);box-shadow:0 1px 0 var(--line),0 6px 20px rgba(27,33,64,.06);padding:18px}
+.muted{color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px;background:var(--floor)}
+
+/* ---------- missões ---------- */
+.missions{display:grid;grid-template-columns:240px minmax(0,1fr) 380px;gap:18px;align-items:start}
+.levels h3{font-size:20px;margin-bottom:10px}
+.lvl{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-weight:800;color:var(--ink);font-size:14px}
+.lvl .n{width:28px;height:28px;border-radius:8px;background:var(--floor);display:grid;place-items:center;flex:none;font-family:'Baloo 2'}
+.lvl.on{border-color:var(--orange);background:var(--orange-soft)}
+.lvl.on .n{background:var(--orange);color:#fff}
+.lvl .st{margin-left:auto;font-size:16px}
+.lvl small{display:block;font-weight:700;color:var(--muted);font-size:12px}
+.legend{margin-top:14px;font-size:13px;line-height:1.7}
+
+.stage-top{display:flex;align-items:flex-start;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+.stage-top h2{font-size:28px}
+.stage-top p{margin:4px 0 0;font-size:16px;max-width:620px}
+.goal{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+
+.world{position:relative;width:100%;background:var(--wall);border-radius:14px;padding:8px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.grid{position:relative;display:grid;gap:4px;width:100%}
+.tile{position:relative;border-radius:8px;background:var(--floor);display:grid;place-items:center;font-size:clamp(14px,3.2vw,34px);aspect-ratio:1/1}
+.tile.wall{background:#3B4370;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.tile.trail{background:var(--trail)}
+.tile .mk{position:absolute;inset:auto;width:58%;height:58%;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;font-family:'Baloo 2','Nunito',system-ui,sans-serif;font-weight:800;font-size:clamp(12px,2.2vw,26px)}
+.tile .star{transition:transform .3s, opacity .3s}
+.tile .star.got{transform:scale(1.8);opacity:0}
+.robot{position:absolute;display:grid;place-items:center;font-size:clamp(18px,4vw,44px);transition:left .28s ease, top .28s ease;z-index:3;pointer-events:none}
+.robot.crash{animation:shake .4s}
+.robot.win{animation:hop .6s 2}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px) rotate(-8deg)}75%{transform:translateX(8px) rotate(8deg)}}
+@keyframes hop{50%{transform:translateY(-14px)}}
+.world .cap{display:inline-block;margin:0 0 8px 2px;background:rgba(255,255,255,.92);border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
+
+.controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;border-radius:12px;padding:11px 18px;font-weight:800;font-size:16px;background:var(--floor);color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.btn.go{background:var(--ok);color:#fff}
+.btn.or{background:var(--orange);color:#fff}
+.btn.vi{background:var(--violet);color:#fff}
+.btn.sm{padding:7px 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.speed{display:flex;align-items:center;gap:8px;margin-left:auto;font-weight:800;font-size:14px}
+
+.msg{margin-top:12px;border-radius:12px;padding:12px 16px;font-weight:800;font-size:16px;display:none}
+.msg.on{display:block}
+.msg.ok{background:#DDF6E6;color:#0C6B33}
+.msg.warn{background:#FFF1CC;color:#7A5300}
+.msg.bad{background:#FFE1E2;color:#9B1C20}
+
+/* editor */
+.editor h3{font-size:20px}
+.palette{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
+.pb{border:none;border-radius:10px;padding:9px 12px;font-weight:800;font-size:15px;color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.pb.mv{background:var(--teal)}
+.pb.for{background:var(--orange)}
+.pb.while{background:var(--violet)}
+.pb:disabled{display:none}
+.target{font-size:13px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:8px;min-height:30px;flex-wrap:wrap}
+.target b{color:var(--ink)}
+.prog{min-height:180px;border:2px dashed var(--line);border-radius:12px;padding:10px;margin-top:6px;background:#FAFBFE}
+.prog.tg{border-color:var(--ink)}
+.empty{color:var(--muted);font-weight:700;font-size:14px;padding:6px}
+.blk{border-radius:10px;margin:5px 0;font-weight:800;font-size:15px;color:#fff;position:relative}
+.blk.mv{background:var(--teal);padding:7px 10px;display:flex;align-items:center;gap:8px}
+.blk .ic{background:rgba(255,255,255,.25);border-radius:6px;width:26px;height:26px;display:grid;place-items:center;font-size:18px}
+.blk.lp{padding:0 0 6px 0}
+.blk.for{background:var(--orange)}
+.blk.while{background:var(--violet)}
+.blk .hd{display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap}
+.blk .hd .cnt{display:inline-flex;align-items:center;background:#fff;color:var(--ink);border-radius:8px;overflow:hidden}
+.blk .hd .cnt button{border:none;background:transparent;font-weight:800;font-size:16px;width:24px;height:26px;color:var(--ink)}
+.blk .hd .cnt b{min-width:20px;text-align:center}
+.blk .hd .it{margin-left:auto;background:rgba(0,0,0,.22);border-radius:999px;padding:1px 8px;font-size:13px;display:none}
+.blk .hd .it.on{display:inline-block}
+.blk .body{margin:0 6px 0 18px;background:rgba(255,255,255,.88);border-radius:8px;padding:4px 6px;min-height:36px;border:2px dashed transparent}
+.blk .body.tg{border-color:var(--ink)}
+.blk .body .empty{font-size:13px;padding:6px 4px}
+.blk .x{margin-left:auto;border:none;background:rgba(0,0,0,.2);color:#fff;border-radius:7px;width:24px;height:24px;font-weight:800;line-height:1}
+.blk.lp > .hd .x{margin-left:0}
+.blk.running{outline:4px solid #FFD43B;outline-offset:1px}
+.ro .blk{font-size:14px}
+.ro .blk.mv{padding:5px 8px}
+.ro .blk .x,.ro .blk .cnt button{display:none}
+.counter{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-weight:800;font-size:14px}
+
+.mesa{margin-top:14px}
+.mesa h3{font-size:18px;margin-bottom:6px}
+.mesa .tw{max-height:210px;overflow:auto;border-radius:10px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:var(--floor);position:sticky;top:0;font-weight:800}
+tr.bad td{background:#FFE1E2}
+tr.cur td{background:#FFF6D6}
+
+/* ---------- pergunta da turma ---------- */
+.ct-top{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.ct-top h2{font-size:28px}
+.ct-top input{font:inherit;font-weight:800;border:2px solid var(--line);border-radius:10px;padding:7px 10px;width:120px}
+.ct{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.qlist button{display:block;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-weight:800;font-size:14px;color:var(--ink)}
+.qlist button small{display:block;color:var(--muted);font-weight:700}
+.qlist button.on{border-color:var(--violet);background:var(--violet-soft)}
+.steps{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.steps button{flex:1;min-width:130px;border:none;border-radius:12px;padding:10px 8px;font-weight:800;font-size:14px;background:var(--floor);color:var(--muted);text-align:left}
+.steps button i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;margin-right:6px;color:var(--ink)}
+.steps button.on{background:var(--violet);color:#fff}
+.steps button.done{color:var(--ink)}
+.q-text{font-family:'Baloo 2','Nunito',system-ui,sans-serif;font-weight:800;font-size:28px;line-height:1.2;margin:0 0 12px}
+.q-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.opt{border:3px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;background:#fff;position:relative}
+.opt .L{flex:none;width:44px;height:44px;border-radius:12px;background:var(--ink);color:#fff;display:grid;place-items:center;font-family:'Baloo 2','Nunito',system-ui,sans-serif;font-weight:800;font-size:26px}
+.opt .t{font-weight:800;font-size:19px;padding-top:6px;flex:1;min-width:0}
+.opt.correct{border-color:var(--ok);background:#EAFBF0}
+.opt.correct .L{background:var(--ok)}
+.opt .ex{display:none;font-size:15px;font-weight:700;color:var(--muted);margin-top:6px}
+.reveal .opt .ex{display:block}
+.tally{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.tally button{width:38px;height:38px;border-radius:10px;border:none;background:var(--floor);font-weight:800;font-size:20px}
+.tally input{width:56px;height:38px;text-align:center;font:inherit;font-weight:800;font-size:22px;border:2px solid var(--line);border-radius:10px}
+.total{margin-top:12px;font-weight:800;font-size:16px}
+.hint{background:var(--violet-soft);border-radius:12px;padding:12px 16px;font-weight:700;margin-top:4px}
+.timer{font-family:'Baloo 2','Nunito',system-ui,sans-serif;font-size:96px;font-weight:800;line-height:1;text-align:center;margin:10px 0}
+.timer.end{color:var(--bad)}
+.bars{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.bar-row{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center}
+.bar-row .L{width:34px;height:34px;border-radius:9px;background:var(--ink);color:#fff;display:grid;place-items:center;font-family:'Baloo 2','Nunito',system-ui,sans-serif;font-weight:800;font-size:20px}
+.bar-row.correct .L{background:var(--ok)}
+.bar-pair{display:flex;flex-direction:column;gap:4px}
+.bar{height:22px;border-radius:6px;background:var(--floor);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;transition:width .6s}
+.bar.r1 i{background:#A9B1D6}
+.bar.r2 i{background:var(--violet)}
+.bar-row.correct .bar.r2 i{background:var(--ok)}
+.bar span{position:absolute;left:8px;top:1px;font-size:13px;font-weight:800;color:var(--ink);z-index:2;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.key{display:flex;gap:14px;font-size:13px;font-weight:800;margin-top:8px;flex-wrap:wrap}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.big-ok{font-family:'Baloo 2','Nunito',system-ui,sans-serif;font-size:22px;font-weight:800;color:var(--ok);margin:8px 0}
+.teacher{margin-top:10px}
+.teacher summary{cursor:pointer;font-weight:800;color:var(--muted)}
+
+/* ---------- relatório ---------- */
+.rep-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.rep-head h2{font-size:30px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.kpi .v{font-family:'Baloo 2','Nunito',system-ui,sans-serif;font-size:48px;font-weight:800;line-height:1}
+.kpi .l{font-weight:800;color:var(--muted);font-size:14px}
+.rep table td,.rep table th{font-size:15px;padding:10px}
+.delta.up{color:var(--ok);font-weight:800}
+.delta.down{color:var(--bad);font-weight:800}
+.gbars{display:flex;gap:28px;align-items:flex-end;height:220px;padding:10px 10px 0;border-bottom:2px solid var(--line);margin-top:10px}
+.gb{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.gb .pair{display:flex;gap:6px;align-items:flex-end;height:100%;width:100%;justify-content:center}
+.gb .col{width:38%;max-width:56px;border-radius:8px 8px 0 0;position:relative;min-height:2px}
+.gb .col b{position:absolute;top:-22px;left:0;right:0;text-align:center;font-size:13px}
+.gb .c1{background:#A9B1D6}
+.gb .c2{background:var(--ok)}
+.gb-l{display:flex;gap:28px;padding:6px 10px 0}
+.gb-l div{flex:1;text-align:center;font-weight:800;font-size:13px}
+footer{text-align:center;color:var(--muted);font-weight:700;font-size:13px;padding:10px 20px 24px}
+
+@media (max-width:1180px){
+  .missions{grid-template-columns:1fr 1fr}
+  .levels{grid-column:1/-1}
+  .levels .list{display:flex;gap:8px;flex-wrap:wrap}
+  .lvl{width:auto;margin:0}
+  .legend{display:none}
+}
+@media (max-width:820px){
+  .missions,.ct,.q-grid{grid-template-columns:1fr}
+  .opts{grid-template-columns:1fr}
+  .kpis{grid-template-columns:1fr}
+}
+@media print{
+  header nav,.no-print{display:none!important}
+  body{background:#fff}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="bot">🤖</span><div><h1>Laço<span>Bot</span></h1><small>MISSÕES DE REPETIÇÃO · EDUCAÇÃO DIGITAL</small></div></div>
+  <nav>
+    <button data-v="missoes" class="on">🧩 Missões</button>
+    <button data-v="pergunta">🗳️ Pergunta da Turma</button>
+    <button data-v="relatorio">📊 Relatório</button>
+  </nav>
+</header>
+
+<main>
+<!-- ================= MISSÕES ================= -->
+<section class="view on" id="v-missoes">
+  <div class="missions">
+    <aside class="card levels">
+      <h3>Missões</h3>
+      <div class="list" id="levelList"></div>
+      <div class="legend muted">
+        🏆 resolvida dentro do limite de blocos<br>
+        ✅ resolvida, mas dá para economizar<br>
+        ⚪ ainda não resolvida
+      </div>
+    </aside>
+
+    <div class="card">
+      <div class="stage-top">
+        <div>
+          <span class="pill" id="lvlTag">Missão 1</span>
+          <h2 id="lvlTitle"></h2>
+          <p id="lvlTip"></p>
+        </div>
+        <div class="goal" id="lvlGoal"></div>
+      </div>
+      <div class="world" id="world"></div>
+      <div class="controls">
+        <button class="btn go" id="bRun">▶ Executar</button>
+        <button class="btn" id="bStep">👣 Passo a passo</button>
+        <button class="btn" id="bReset">↺ Reiniciar</button>
+        <label class="speed">🐢 <input type="range" id="speed" min="0" max="4" value="2"> 🐇</label>
+      </div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card editor">
+      <h3>Meu programa</h3>
+      <div class="palette" id="palette">
+        <button class="pb mv" data-add="R">→ andar</button>
+        <button class="pb mv" data-add="L">← andar</button>
+        <button class="pb mv" data-add="U">↑ andar</button>
+        <button class="pb mv" data-add="D">↓ andar</button>
+        <button class="pb for" data-add="for">🔁 repita _ vezes</button>
+        <button class="pb while" data-add="while">🔄 repita até 🏁</button>
+      </div>
+      <div class="target" id="targetInfo"></div>
+      <div class="prog" id="prog"></div>
+      <div class="counter"><span id="blkCount">0 blocos</span><button class="btn sm" id="bClear">🗑 Limpar</button></div>
+
+      <div class="mesa">
+        <h3>📋 Teste de mesa</h3>
+        <div class="tw"><table><thead><tr><th>Passo</th><th>Bloco</th><th>Repetição</th><th>Posição</th></tr></thead><tbody id="log"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PERGUNTA DA TURMA ================= -->
+<section class="view" id="v-pergunta">
+  <div class="ct-top">
+    <h2>🗳️ Pergunta da Turma</h2>
+    <span class="muted" style="font-weight:700">Instrução por Pares + POE (Predizer · Observar · Explicar)</span>
+    <label class="no-print" style="margin-left:auto;font-weight:800">Turma: <input id="turma" placeholder="6º A"></label>
+  </div>
+  <div class="ct">
+    <aside class="qlist card" id="qlist"></aside>
+    <div class="card">
+      <div class="steps" id="steps"></div>
+      <div id="phase"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RELATÓRIO ================= -->
+<section class="view" id="v-relatorio">
+  <div class="rep" id="rep"></div>
+</section>
+</main>
+<footer>LaçoBot · Lógica Computacional — laços de repetição (repita / repita até) · Nenhum dado pessoal dos estudantes é coletado: os votos são registrados por contagem de cartões.</footer>
+
+<script>
+/* ======================================================
+   Utilidades e armazenamento
+   ====================================================== */
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('lacobot_'+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('lacobot_'+k, JSON.stringify(v)); }catch(e){} }
+};
+const DIRS = {
+  R:{dx:1, dy:0, ar:'→', nm:'andar →'},
+  L:{dx:-1,dy:0, ar:'←', nm:'andar ←'},
+  U:{dx:0, dy:-1,ar:'↑', nm:'andar ↑'},
+  D:{dx:0, dy:1, ar:'↓', nm:'andar ↓'}
+};
+let UID = 1;
+const mv = d => ({id:UID++, t:'m', d});
+const rep = (n, body) => ({id:UID++, t:'for', n, body});
+const ate = body => ({id:UID++, t:'while', body});
+const rand = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+
+/* ======================================================
+   Mapas
+   ====================================================== */
+function parseMap(rows){
+  const h = rows.length, w = Math.max(...rows.map(r=>r.length));
+  const m = {w, h, walls:new Set(), stars:[], start:{x:0,y:0}, flag:null};
+  rows.forEach((r,y)=>[...r.padEnd(w,'#')].forEach((c,x)=>{
+    if(c==='#') m.walls.add(x+','+y);
+    if(c==='R') m.start = {x,y};
+    if(c==='F') m.flag = {x,y};
+    if(c==='*') m.stars.push(x+','+y);
+  }));
+  return m;
+}
+function corridor(n){ // n = casas a percorrer
+  return ['R' + '.'.repeat(n-1) + 'F' + '#'.repeat(Math.max(0, 9-n))];
+}
+function stairs(n){ // n degraus (→ ↓)
+  const rows = [];
+  for(let y=0;y<=n;y++){
+    let r = '';
+    for(let x=0;x<=n;x++){
+      let c = '#';
+      if(x===y || x===y+1) c='.';
+      if(x===0&&y===0) c='R';
+      if(x===n&&y===n) c='F';
+      r += c;
+    }
+    rows.push(r);
+  }
+  return rows;
+}
+
+/* ======================================================
+   Mundo (desenho + movimento)
+   ====================================================== */
+class World{
+  constructor(el){ this.el = el; }
+  load(m, marks){
+    this.m = m; this.marks = marks || {};
+    this.el.innerHTML = '';
+    if(this.caption){ const c=document.createElement('div'); c.className='cap'; c.textContent=this.caption; this.el.appendChild(c); }
+    const g = document.createElement('div');
+    g.className = 'grid';
+    g.style.gridTemplateColumns = `repeat(${m.w},1fr)`;
+    this.tiles = {};
+    for(let y=0;y<m.h;y++) for(let x=0;x<m.w;x++){
+      const t = document.createElement('div');
+      const k = x+','+y;
+      t.className = 'tile' + (m.walls.has(k)?' wall':'');
+      if(m.flag && m.flag.x===x && m.flag.y===y) t.innerHTML = '🏁';
+      if(m.stars.includes(k)) t.innerHTML = '<span class="star">⭐</span>';
+      for(const L in this.marks){ const p=this.marks[L]; if(p[0]===x&&p[1]===y) t.innerHTML += `<span class="mk">${L}</span>`; }
+      this.tiles[k] = t; g.appendChild(t);
+    }
+    this.robot = document.createElement('div');
+    this.robot.className = 'robot';
+    this.robot.textContent = '🤖';
+    g.appendChild(this.robot);
+    this.el.appendChild(g);
+    this.grid = g;
+    if(window.ResizeObserver){ if(this.ro) this.ro.disconnect(); this.ro = new ResizeObserver(()=>this.place()); this.ro.observe(g); }
+    this.reset();
+  }
+  reset(){
+    const m = this.m;
+    this.x = m.start.x; this.y = m.start.y;
+    this.got = new Set();
+    Object.values(this.tiles).forEach(t=>{ t.classList.remove('trail'); const s=t.querySelector('.star'); if(s) s.classList.remove('got'); });
+    this.tiles[this.x+','+this.y].classList.add('trail');
+    this.robot.classList.remove('crash','win');
+    this.place();
+  }
+  place(){
+    // posiciona o robô sobre a célula usando a geometria real dos ladrilhos
+    const t = this.tiles[this.x+','+this.y];
+    Object.assign(this.robot.style,{left:t.offsetLeft+'px',top:t.offsetTop+'px',width:t.offsetWidth+'px',height:t.offsetHeight+'px'});
+  }
+  free(x,y){ return x>=0 && y>=0 && x<this.m.w && y<this.m.h && !this.m.walls.has(x+','+y); }
+  move(d){
+    const D = DIRS[d], nx = this.x + D.dx, ny = this.y + D.dy;
+    if(!this.free(nx,ny)){ this.robot.classList.remove('crash'); void this.robot.offsetWidth; this.robot.classList.add('crash'); return false; }
+    this.x = nx; this.y = ny;
+    const k = nx+','+ny;
+    this.tiles[k].classList.add('trail');
+    if(this.m.stars.includes(k) && !this.got.has(k)){ this.got.add(k); const s=this.tiles[k].querySelector('.star'); if(s) s.classList.add('got'); }
+    this.place();
+    return true;
+  }
+  atFlag(){ return this.m.flag && this.x===this.m.flag.x && this.y===this.m.flag.y; }
+  allStars(){ return this.got.size === this.m.stars.length; }
+}
+window.addEventListener('resize', ()=>{ [W, QW].forEach(w=>{ if(w && w.m) w.place(); }); });
+
+/* ======================================================
+   Execução: gerador que percorre o programa
+   ====================================================== */
+function* exec(list, w){
+  for(const b of list){
+    if(b.t==='m'){ yield {k:'move', b}; }
+    else if(b.t==='for'){
+      for(let i=1;i<=b.n;i++){ yield {k:'iter', b, i, n:b.n}; yield* exec(b.body, w); }
+    } else if(b.t==='while'){
+      let i = 0;
+      while(!w.atFlag()){
+        i++;
+        if(i>40 || !b.body.some(c=>hasMove(c))){ yield {k:'inf', b}; return; }
+        yield {k:'iter', b, i};
+        yield* exec(b.body, w);
+      }
+    }
+  }
+}
+const hasMove = b => b.t==='m' || (b.body||[]).some(hasMove);
+const countBlocks = list => list.reduce((s,b)=> s + 1 + (b.body ? countBlocks(b.body) : 0), 0);
+function parents(list, p=null, map={}){ list.forEach(b=>{ map[b.id]=p; if(b.body) parents(b.body,b,map); }); return map; }
+
+/* ======================================================
+   MISSÕES
+   ====================================================== */
+const LEVELS = [
+  {title:'Corredor reto', tools:['m','for'], limit:2,
+   tip:'O robô precisa chegar na 🏁. Dá para resolver usando só 2 blocos? Procure o que se repete!',
+   map:()=>['#######','R.....F','#######']},
+  {title:'A escada', tools:['m','for'], limit:3,
+   tip:'Desça a escada até a 🏁. Que par de movimentos se repete em cada degrau?',
+   map:()=>stairs(5)},
+  {title:'Volta no quarteirão', tools:['m','for'], limit:6,
+   tip:'Pegue a ⭐ do canto e termine na 🏁. Os lados do quarteirão têm o mesmo tamanho.',
+   map:()=>['R...*','.###.','.###.','.###.','F....']},
+  {title:'Corredor misterioso', tools:['m','while'], limit:2, random:true,
+   tip:'Cada vez que você executa, o corredor muda de tamanho! Faça um programa que funcione SEMPRE.',
+   map:()=>corridor(rand(3,9))},
+  {title:'Escada surpresa', tools:['m','while'], limit:3, random:true,
+   tip:'A escada muda de tamanho a cada execução. Use o "repita até 🏁" para descer qualquer escada.',
+   map:()=>stairs(rand(3,6))},
+  {title:'Degraus largos', tools:['m','for','while'], limit:4,
+   tip:'Agora cada degrau tem 2 casas. Que tal um laço dentro de outro laço?',
+   map:()=>['R..####','##...##','####...','######F']},
+  {title:'Caça às estrelas', tools:['m','for','while'], limit:7,
+   tip:'Desafio final: pegue as 3 ⭐ e chegue na 🏁. Encontre o padrão que se repete 3 vezes!',
+   map:()=>['R.....F','......#','*.*.*.#']}
+];
+
+const W = new World($('#world'));
+let QW = null;
+let cur = 0, prog = [], target = null, runner = null, timer = null, lastMap = null;
+let progress = store.get('progress', {});
+let saved = store.get('programs', {});
+
+function loadLevel(i){
+  stop(); cur = i;
+  const L = LEVELS[i];
+  $('#lvlTag').textContent = `Missão ${i+1} de ${LEVELS.length}`;
+  $('#lvlTitle').textContent = L.title;
+  $('#lvlTip').textContent = L.tip;
+  const tl = {m:'andar', for:'🔁 repita _ vezes', while:'🔄 repita até 🏁'};
+  $('#lvlGoal').innerHTML = `<span class="pill">🎯 até ${L.limit} blocos</span>` + (L.random ? '<span class="pill">🎲 muda a cada execução</span>' : '');
+  document.querySelectorAll('#palette .pb').forEach(b=>{
+    const a = b.dataset.add, t = (a==='for'||a==='while') ? a : 'm';
+    b.disabled = !L.tools.includes(t);
+  });
+  prog = restore(saved[i] || []); target = null;
+  newMap();
+  renderProg(); renderLevels(); clearLog(); hideMsg();
+}
+function newMap(){
+  const L = LEVELS[cur];
+  const rows = L.map();
+  lastMap = parseMap(rows);
+  W.caption = L.random ? (L.title.includes('Escada') ? `Escada de ${lastMap.w-1} degraus` : `Corredor de ${corrLen(lastMap)} casas`) : '';
+  W.load(lastMap);
+}
+function restore(list){ return list.map(b=> b.t==='m' ? mv(b.d) : b.t==='for' ? rep(b.n, restore(b.body)) : ate(restore(b.body))); }
+function strip(list){ return list.map(b=> b.t==='m' ? {t:'m',d:b.d} : {t:b.t, n:b.n, body:strip(b.body)}); }
+function saveProg(){ saved[cur] = strip(prog); store.set('programs', saved); }
+
+function renderLevels(){
+  $('#levelList').innerHTML = LEVELS.map((L,i)=>{
+    const p = progress[i];
+    const st = !p ? '⚪' : p.trophy ? '🏆' : '✅';
+    return `<button class="lvl ${i===cur?'on':''}" data-l="${i}"><span class="n">${i+1}</span><span>${L.title}<small>${p ? 'melhor: '+p.blocks+' blocos' : 'limite: '+L.limit+' blocos'}</small></span><span class="st">${st}</span></button>`;
+  }).join('');
+}
+$('#levelList').addEventListener('click', e=>{ const b=e.target.closest('.lvl'); if(b) loadLevel(+b.dataset.l); });
+
+/* ----- editor ----- */
+function find(list, id){ for(const b of list){ if(b.id===id) return {b, list}; if(b.body){ const r=find(b.body,id); if(r) return r; } } return null; }
+function blockHTML(b, ro){
+  if(b.t==='m') return `<div class="blk mv" data-id="${b.id}"><span class="ic">${DIRS[b.d].ar}</span>andar${ro?'':'<button class="x" data-del="'+b.id+'" title="apagar">×</button>'}</div>`;
+  const inner = b.body.length ? b.body.map(c=>blockHTML(c,ro)).join('') : `<div class="empty">${ro?'(vazio)':'clique aqui e adicione blocos'}</div>`;
+  const head = b.t==='for'
+    ? `🔁 repita <span class="cnt"><button data-dec="${b.id}">−</button><b>${b.n}</b><button data-inc="${b.id}">+</button></span> vezes`
+    : `🔄 repita até chegar na 🏁`;
+  return `<div class="blk lp ${b.t}" data-id="${b.id}"><div class="hd" data-sel="${b.id}">${ro?'':'<button class="x" data-del="'+b.id+'" title="apagar">×</button>'}${head}<span class="it" data-it="${b.id}"></span></div><div class="body ${target===b.id&&!ro?'tg':''}" data-sel="${b.id}">${inner}</div></div>`;
+}
+function progHTML(list, ro){ return list.length ? list.map(b=>blockHTML(b,ro)).join('') : `<div class="empty">${ro?'':'Clique nos blocos acima para montar o programa.'}</div>`; }
+function renderProg(){
+  $('#prog').innerHTML = progHTML(prog, false);
+  $('#prog').classList.toggle('tg', target===null);
+  const n = countBlocks(prog), lim = LEVELS[cur].limit;
+  $('#blkCount').innerHTML = `${n} bloco${n===1?'':'s'} <span class="muted">/ limite ${lim}</span>`;
+  $('#blkCount').style.color = n>lim ? 'var(--bad)' : '';
+  if(target===null) $('#targetInfo').innerHTML = 'Adicionando em: <b>programa principal</b>';
+  else {
+    const f = find(prog, target);
+    const nm = f.b.t==='for' ? `🔁 repita ${f.b.n} vezes` : '🔄 repita até 🏁';
+    $('#targetInfo').innerHTML = `Adicionando em: <b>dentro do ${nm}</b> <button class="btn sm" id="bOut">⤴ sair do laço</button>`;
+  }
+}
+$('#palette').addEventListener('click', e=>{
+  const b = e.target.closest('.pb'); if(!b || running()) return;
+  const a = b.dataset.add;
+  const nb = a==='for' ? rep(3, []) : a==='while' ? ate([]) : mv(a);
+  const dest = target===null ? prog : find(prog, target).b.body;
+  dest.push(nb);
+  if(nb.body) target = nb.id;
+  saveProg(); renderProg(); hideMsg();
+});
+document.addEventListener('click', e=>{
+  if(e.target.id==='bOut'){ const par = parents(prog)[target]; target = par ? par.id : null; renderProg(); }
+});
+$('#prog').addEventListener('click', e=>{
+  if(running()) return;
+  const t = e.target;
+  if(t.dataset.del){ const id=+t.dataset.del, f=find(prog,id); f.list.splice(f.list.indexOf(f.b),1); if(target!==null && !find(prog,target)) target=null; saveProg(); renderProg(); return; }
+  if(t.dataset.inc){ const f=find(prog,+t.dataset.inc); f.b.n=Math.min(20,f.b.n+1); saveProg(); renderProg(); return; }
+  if(t.dataset.dec){ const f=find(prog,+t.dataset.dec); f.b.n=Math.max(1,f.b.n-1); saveProg(); renderProg(); return; }
+  const s = t.closest('[data-sel]');
+  target = s ? +s.dataset.sel : null;
+  renderProg();
+});
+$('#bClear').onclick = ()=>{ if(running()) return; prog=[]; target=null; saveProg(); renderProg(); reset(); };
+
+/* ----- execução das missões ----- */
+let stepNo = 0, par = {}, iters = {};
+const running = () => !!timer;
+const delay = () => [700, 450, 280, 150, 60][+$('#speed').value];
+
+function clearLog(){ $('#log').innerHTML = `<tr><td colspan="4" class="muted">Execute o programa para ver cada passo.</td></tr>`; }
+function hideMsg(){ $('#msg').className='msg'; }
+function say(kind, html){ const m=$('#msg'); m.className='msg on '+kind; m.innerHTML=html; }
+function mark(id){ document.querySelectorAll('#prog .running').forEach(x=>x.classList.remove('running')); if(id){ const el=document.querySelector(`#prog [data-id="${id}"]`); if(el) el.classList.add('running'); } }
+function showIter(b, i, n){ const el=document.querySelector(`#prog [data-it="${b.id}"]`); if(el){ el.classList.add('on'); el.textContent = n ? `${i}/${n}` : `vez ${i}`; } }
+
+function reset(){
+  stop();
+  if(LEVELS[cur].random) newMap(); else W.reset();
+  stepNo = 0; clearLog(); hideMsg(); mark(null);
+  document.querySelectorAll('#prog .it').forEach(x=>{x.classList.remove('on');x.textContent='';});
+  runner = null;
+}
+function begin(){
+  reset();
+  if(!prog.length){ say('warn','Monte um programa primeiro: clique nos blocos acima. 🙂'); return false; }
+  $('#log').innerHTML = '';
+  par = parents(prog); iters = {};
+  runner = exec(prog, W);
+  return true;
+}
+function addLog(b, ok){
+  stepNo++;
+  let lp = par[b.id], label = '—';
+  if(lp){ const it = iters[lp.id]; label = (lp.t==='for' ? '🔁 ' : '🔄 ') + (it ? (it.n ? it.i+' de '+it.n : 'vez '+it.i) : ''); }
+  const tr = document.createElement('tr');
+  if(!ok) tr.className = 'bad';
+  tr.innerHTML = `<td>${stepNo}</td><td>${DIRS[b.d].ar} andar</td><td>${label}</td><td>${ok ? `coluna ${W.x+1}, linha ${W.y+1}` : '💥 bateu!'}</td>`;
+  $('#log').appendChild(tr);
+  tr.scrollIntoView({block:'nearest'});
+}
+// executa até o próximo movimento; devolve 'move' | 'end' | 'crash' | 'inf'
+function tick(){
+  while(true){
+    const r = runner.next();
+    if(r.done) return 'end';
+    const ev = r.value;
+    if(ev.k==='iter'){ iters[ev.b.id] = {i:ev.i, n:ev.n}; showIter(ev.b, ev.i, ev.n); continue; }
+    if(ev.k==='inf'){ mark(ev.b.id); return 'inf'; }
+    mark(ev.b.id);
+    const ok = W.move(ev.b.d);
+    addLog(ev.b, ok);
+    return ok ? 'move' : 'crash';
+  }
+}
+function finish(res){
+  stop();
+  const n = countBlocks(prog), L = LEVELS[cur];
+  if(res==='crash') return say('bad','💥 O robô bateu! Olhe o teste de mesa: em qual passo deu errado? Corrija o programa (isso é <b>depuração</b>).');
+  if(res==='inf') return say('bad','🔄 Laço sem fim! O "repita até 🏁" nunca chega na bandeira com esses blocos de dentro. O que precisa estar dentro do laço?');
+  if(!W.atFlag()) return say('warn','🤔 O programa terminou, mas o robô não chegou na 🏁. Quantas vezes o laço precisa repetir?');
+  if(!W.allStars()) return say('warn','⭐ Chegou na 🏁, mas faltou pegar estrela! Ajuste o caminho.');
+  mark(null);
+  W.robot.classList.add('win');
+  const trophy = n <= L.limit;
+  const p = progress[cur];
+  if(!p || n < p.blocks || (trophy && !p.trophy)) { progress[cur] = {blocks: p ? Math.min(n,p.blocks) : n, trophy: trophy || (p&&p.trophy)}; store.set('progress', progress); renderLevels(); }
+  if(trophy) say('ok', `🏆 Missão cumprida com <b>${n} blocos</b>! ${cur < LEVELS.length-1 ? '<button class="btn sm or" id="bNext">Próxima missão →</button>' : '🎉 Você completou todas as missões!'}`);
+  else say('warn', `✅ Chegou! Mas usou <b>${n} blocos</b> e o limite é ${L.limit}. Procure um padrão que se repete e use um laço.`);
+}
+document.addEventListener('click', e=>{ if(e.target.id==='bNext') loadLevel(cur+1); });
+function stop(){ if(timer){ clearTimeout(timer); timer=null; } $('#bRun').textContent='▶ Executar'; }
+function loop(){
+  const r = tick();
+  if(r==='move'){ timer = setTimeout(loop, delay()); }
+  else finish(r);
+}
+$('#bRun').onclick = ()=>{
+  if(running()){ stop(); return; }
+  if(!begin()) return;
+  $('#bRun').textContent = '⏸ Pausar';
+  timer = setTimeout(loop, 200);
+};
+$('#bStep').onclick = ()=>{
+  if(running()) stop();
+  if(!runner){ if(!begin()) return; }
+  const r = tick();
+  if(r!=='move') { finish(r); runner = null; }
+};
+$('#bReset').onclick = reset;
+
+/* ======================================================
+   PERGUNTA DA TURMA (Concept Test)
+   ====================================================== */
+const QUESTIONS = [
+  { tag:'Quantas vezes?', concept:'repita N vezes',
+    text:'Em qual letra o robô vai parar?',
+    program:()=>[rep(3,[mv('R')])],
+    map:()=>parseMap(['.......','R......','.......']),
+    marks:{A:[1,1],B:[3,1],C:[4,1],D:[6,1]},
+    opts:['Letra A','Letra B','Letra C','Letra D'], correct:1,
+    ex:['Pensou que o laço executa o bloco só uma vez. O número diz quantas vezes o bloco de dentro se repete.',
+        'Isso! O bloco → é executado 3 vezes: 1, 2, 3 casas.',
+        'Contou a casa de partida como um passo (ou repetiu uma vez a mais). A contagem começa no primeiro movimento.',
+        'Pensou que o robô anda até a parede. Isso seria o "repita até", não o "repita 3 vezes".']},
+  { tag:'O que se repete?', concept:'corpo do laço',
+    text:'Em qual letra o robô vai parar?',
+    program:()=>[rep(2,[mv('R'),mv('D')])],
+    map:()=>parseMap(['.R.....','.......','.......','.......','.......']),
+    marks:{A:[2,1],B:[3,1],C:[3,2],D:[4,3]},
+    opts:['Letra A','Letra B','Letra C','Letra D'], correct:2,
+    ex:['Executou o laço só uma vez (→ ↓).',
+        'Repetiu só o primeiro bloco (→ →) e depois fez ↓ uma vez. Tudo o que está dentro do laço se repete junto.',
+        'Isso! O par → ↓ acontece 2 vezes: → ↓ → ↓.',
+        'Repetiu uma vez a mais (3 vezes).']},
+  { tag:'Até quando?', concept:'repita até (while)',
+    text:'Quantas vezes o laço vai repetir até o robô chegar na 🏁?',
+    program:()=>[ate([mv('R'),mv('D')])],
+    map:()=>parseMap(['R.###','#..##','##..#','###F#']),
+    marks:{},
+    opts:['3 vezes','6 vezes','4 vezes','Nunca para'], correct:0,
+    ex:['Isso! Cada repetição faz → ↓. Depois de 3 repetições o robô está na 🏁 e o laço para.',
+        'Contou cada movimento como uma repetição. Mas cada repetição tem 2 movimentos (→ e ↓).',
+        'Contou a casa de partida como uma repetição.',
+        'O "repita até" não é infinito: ele para quando a condição (chegar na 🏁) fica verdadeira.']},
+  { tag:'Qual laço usar?', concept:'for × while',
+    text:'Cada fase tem um corredor de tamanho diferente (de 3 a 9 casas). Qual programa leva o robô até a 🏁 em TODAS as fases?',
+    program:null,
+    map:()=>parseMap(corridor(rand(3,9))),
+    marks:{},
+    optProgs:()=>[[rep(5,[mv('R')])],[ate([mv('R')])],[ate([mv('D')])],[rep(9,[mv('R')])]],
+    correct:1,
+    ex:['Só funciona quando o corredor tem exatamente 5 casas.',
+        'Isso! O "repita até 🏁" não precisa saber o tamanho do corredor: ele repete até chegar.',
+        'O laço "até 🏁" está certo, mas o bloco de dentro manda o robô para baixo: ele bate na parede.',
+        'Em corredores menores que 9 casas, o robô passa da 🏁 e bate na parede.']}
+];
+const LET = ['A','B','C','D'];
+const PHASES = ['Pergunta','Votação 1','Discussão','Votação 2','Observar e explicar'];
+let votes = store.get('votes', {});
+let qi = 0, ph = 0, revealed = {}, tLeft = 120, tInt = null;
+$('#turma').value = store.get('turma', '');
+$('#turma').oninput = e => store.set('turma', e.target.value);
+
+function V(i){ if(!votes[i]) votes[i] = {r1:[0,0,0,0], r2:[0,0,0,0]}; return votes[i]; }
+const sum = a => a.reduce((s,x)=>s+x,0);
+const pct = (a,i) => sum(a) ? Math.round(100*a[i]/sum(a)) : 0;
+
+function renderQList(){
+  $('#qlist').innerHTML = '<h3 style="font-size:20px;margin-bottom:10px">Perguntas</h3>' + QUESTIONS.map((q,i)=>{
+    const v = votes[i], done = v && sum(v.r2) > 0;
+    return `<button class="${i===qi?'on':''}" data-q="${i}">${done?'✅ ':''}Pergunta ${i+1}<small>${q.tag}</small></button>`;
+  }).join('');
+}
+$('#qlist').addEventListener('click', e=>{ const b=e.target.closest('[data-q]'); if(b){ qi=+b.dataset.q; ph=0; stopTimer(); renderCT(); } });
+
+function renderSteps(){
+  $('#steps').innerHTML = PHASES.map((p,i)=>`<button class="${i===ph?'on':i<ph?'done':''}" data-ph="${i}"><i>${i+1}</i>${p}</button>`).join('');
+}
+$('#steps').addEventListener('click', e=>{ const b=e.target.closest('[data-ph]'); if(b){ ph=+b.dataset.ph; renderCT(); } });
+
+function optInner(q, i){
+  if(q.optProgs) return `<div class="ro">${progHTML(q._opts[i], true)}</div>`;
+  return q.opts[i];
+}
+function questionBlock(q){
+  const left = q.program ? `<div class="ro prog" style="min-height:0">${progHTML(q._prog, true)}</div>` : '';
+  return `<p class="q-text">${q.text}</p>
+    <div class="q-grid">
+      <div>${left || '<div class="hint">Lembre: <b>🔁 repita _ vezes</b> repete um número fixo de vezes. <b>🔄 repita até 🏁</b> repete até a condição ficar verdadeira.</div>'}</div>
+      <div><div class="world" id="qworld"></div></div>
+    </div>`;
+}
+function mountQWorld(q, caption){
+  QW = new World($('#qworld'));
+  QW.caption = caption || '';
+  q._map = q._map || q.map();
+  QW.load(q._map, q.marks);
+}
+function renderCT(){
+  stopTimer();
+  const q = QUESTIONS[qi];
+  q._prog = q.program ? q.program() : null;
+  if(q.optProgs && !q._opts) q._opts = q.optProgs();
+  renderQList(); renderSteps();
+  const v = V(qi);
+  let h = '';
+  if(ph===0){
+    h = questionBlock(q) + `<div class="opts">${LET.map((L,i)=>`<div class="opt"><div class="L">${L}</div><div class="t">${optInner(q,i)}</div></div>`).join('')}</div>
+        <div class="hint" style="margin-top:14px">🧠 <b>Predizer:</b> pense sozinho(a) por 1 minuto. Siga o programa com o dedo, bloco por bloco, e escolha sua resposta.</div>`;
+  }
+  else if(ph===1 || ph===3){
+    const r = ph===1 ? 'r1' : 'r2';
+    h = `<p class="q-text">${ph===1 ? '✋ Votação individual' : '✋ Nova votação (depois da conversa)'}</p>
+      <p class="muted" style="font-weight:700;margin-top:-6px">Todos levantam o cartão com a letra ao mesmo tempo. O(a) professor(a) conta e registra aqui. <b>A resposta ainda não é revelada.</b></p>
+      <div class="opts">${LET.map((L,i)=>`<div class="opt"><div class="L">${L}</div><div class="t">${optInner(q,i)}</div>
+        <div class="tally"><button data-r="${r}" data-i="${i}" data-dv="-1">−</button><input data-r="${r}" data-i="${i}" type="number" min="0" value="${v[r][i]}"><button data-r="${r}" data-i="${i}" data-dv="1">+</button></div></div>`).join('')}</div>
+      <div class="total" id="tot">Total de votos: ${sum(v[r])}</div>
+      <div class="controls"><button class="btn vi" data-go="${ph+1}">Continuar →</button></div>`;
+  }
+  else if(ph===2){
+    const ok = pct(v.r1, q.correct);
+    h = `<p class="q-text">💬 Discussão em pares</p>
+      <div class="q-grid">
+        <div>
+          <div class="timer" id="timer">${fmt(tLeft)}</div>
+          <div class="controls" style="justify-content:center"><button class="btn go" id="tStart">▶ Iniciar</button><button class="btn" id="tAdd">+30 s</button><button class="btn" id="tRes">↺ 2:00</button></div>
+          <div class="hint" style="margin-top:14px">Procure um colega que votou <b>diferente</b> de você.<br>Explique seu voto seguindo o programa <b>passo a passo</b>, como no teste de mesa. Tente convencer — ou ser convencido!</div>
+        </div>
+        <div>
+          <h3 style="font-size:18px">Como a turma votou (1ª votação)</h3>
+          ${barsHTML(q, v, false, true)}
+          <details class="teacher"><summary>👁 Só para o professor</summary>
+            <p style="font-weight:700">Acertos na 1ª votação: <b>${ok}%</b>. ${ok<30 ? 'Menos de 30%: retome o conceito com um exemplo antes de nova votação.' : ok<=70 ? 'Entre 30% e 70%: momento ideal para a discussão em pares.' : 'Mais de 70%: faça uma explicação rápida e avance.'}</p>
+          </details>
+          <div class="controls"><button class="btn vi" data-go="3">Ir para a nova votação →</button></div>
+        </div>
+      </div>`;
+  }
+  else if(ph===4){
+    const rv = revealed[qi];
+    h = `<p class="q-text">🔍 Observar e explicar</p>
+      <div class="q-grid">
+        <div>
+          <div class="world" id="qworld"></div>
+          <div class="controls">
+            ${q.optProgs ? LET.map((L,i)=>`<button class="btn sm ${i===q.correct&&rv?'go':''}" data-test="${i}">▶ Testar ${L}</button>`).join('') + '<button class="btn sm" id="qNew">🎲 outro corredor</button>' : '<button class="btn go" id="qRun">▶ Ver o robô executar</button>'}
+            <span class="pill" id="qIt" style="display:none"></span>
+          </div>
+          ${q._prog ? `<div class="ro prog" style="min-height:0;margin-top:10px" id="qprog">${progHTML(q._prog,true)}</div>` : ''}
+        </div>
+        <div>
+          <h3 style="font-size:18px">1ª votação × 2ª votação</h3>
+          ${barsHTML(q, v, rv, false)}
+          <div class="key"><span><i style="background:#A9B1D6"></i>1ª votação</span><span><i style="background:var(--violet)"></i>2ª votação</span>${rv?'<span><i style="background:var(--ok)"></i>resposta correta</span>':''}</div>
+          ${rv ? `<div class="big-ok">✔ Resposta correta: ${LET[q.correct]} — acertos: ${pct(v.r1,q.correct)}% → ${pct(v.r2,q.correct)}%</div>` : '<div class="controls"><button class="btn or" id="qRev">🎉 Revelar resposta</button></div>'}
+        </div>
+      </div>
+      <div class="opts ${rv?'reveal':''}">${LET.map((L,i)=>`<div class="opt ${rv&&i===q.correct?'correct':''}"><div class="L">${L}</div><div class="t">${optInner(q,i)}<div class="ex">${q.ex[i]}</div></div></div>`).join('')}</div>
+      ${rv && qi < QUESTIONS.length-1 ? `<div class="controls"><button class="btn vi" id="qNext">Próxima pergunta →</button></div>` : ''}
+      ${rv && qi === QUESTIONS.length-1 ? `<div class="controls"><button class="btn vi" id="goRep">📊 Ver relatório da turma</button></div>` : ''}`;
+  }
+  $('#phase').innerHTML = h;
+  if($('#qworld')){ q._map = q._map || q.map(); mountQWorld(q, q.optProgs ? `Corredor de ${corrLen(q._map)} casas` : ''); }
+}
+function corrLen(m){ return m.flag.x - m.start.x; }
+function barsHTML(q, v, rv, onlyR1){
+  return `<div class="bars">${LET.map((L,i)=>`<div class="bar-row ${rv&&i===q.correct?'correct':''}"><div class="L">${L}</div><div class="bar-pair">
+    <div class="bar r1"><i style="width:${pct(v.r1,i)}%"></i><span>${v.r1[i]} voto${v.r1[i]===1?'':'s'} · ${pct(v.r1,i)}%</span></div>
+    ${onlyR1 ? '' : `<div class="bar r2"><i style="width:${pct(v.r2,i)}%"></i><span>${v.r2[i]} voto${v.r2[i]===1?'':'s'} · ${pct(v.r2,i)}%</span></div>`}
+  </div></div>`).join('')}</div>`;
+}
+$('#phase').addEventListener('click', e=>{
+  const t = e.target, q = QUESTIONS[qi];
+  if(t.dataset.dv){ const v=V(qi); v[t.dataset.r][+t.dataset.i] = Math.max(0, v[t.dataset.r][+t.dataset.i] + (+t.dataset.dv)); store.set('votes',votes);
+    t.parentElement.querySelector('input').value = v[t.dataset.r][+t.dataset.i]; $('#tot').textContent = 'Total de votos: '+sum(v[t.dataset.r]); return; }
+  if(t.dataset.go){ ph=+t.dataset.go; renderCT(); return; }
+  if(t.id==='tStart'){ toggleTimer(); return; }
+  if(t.id==='tAdd'){ tLeft+=30; drawTimer(); return; }
+  if(t.id==='tRes'){ stopTimer(); tLeft=120; drawTimer(); return; }
+  if(t.id==='qRev'){ revealed[qi]=true; renderCT(); return; }
+  if(t.id==='qNext'){ qi++; ph=0; renderCT(); return; }
+  if(t.id==='goRep'){ show('relatorio'); return; }
+  if(t.id==='qRun'){ playQ(q._prog); return; }
+  if(t.id==='qNew'){ q._map = q.map(); mountQWorld(q, `Corredor de ${corrLen(q._map)} casas`); return; }
+  const tb = t.closest('[data-test]'); if(tb){ playQ(q._opts[+tb.dataset.test]); }
+});
+$('#phase').addEventListener('input', e=>{
+  const t = e.target; if(t.dataset.r===undefined) return;
+  const v = V(qi); v[t.dataset.r][+t.dataset.i] = Math.max(0, parseInt(t.value)||0); store.set('votes',votes);
+  $('#tot').textContent = 'Total de votos: '+sum(v[t.dataset.r]);
+});
+let qTimer = null;
+function playQ(p){
+  clearTimeout(qTimer);
+  QW.reset();
+  const it = $('#qIt'); it.style.display='none';
+  const g = exec(p, QW);
+  const marker = id => { document.querySelectorAll('#qprog .running').forEach(x=>x.classList.remove('running')); const el=document.querySelector(`#qprog [data-id="${id}"]`); if(el) el.classList.add('running'); };
+  const step = ()=>{
+    while(true){
+      const r = g.next();
+      if(r.done){ if(QW.atFlag()) QW.robot.classList.add('win'); return; }
+      const ev = r.value;
+      if(ev.k==='iter'){ it.style.display=''; it.textContent = ev.n ? `🔁 repetição ${ev.i} de ${ev.n}` : `🔄 repetição ${ev.i}`; const s=document.querySelector(`#qprog [data-it="${ev.b.id}"]`); if(s){s.classList.add('on'); s.textContent = ev.n? ev.i+'/'+ev.n : 'vez '+ev.i;} continue; }
+      if(ev.k==='inf'){ it.style.display=''; it.textContent='🔄 laço sem fim!'; return; }
+      marker(ev.b.id);
+      if(!QW.move(ev.b.d)){ it.style.display=''; it.textContent='💥 bateu na parede!'; return; }
+      qTimer = setTimeout(step, 550); return;
+    }
+  };
+  qTimer = setTimeout(step, 300);
+}
+const fmt = s => `${Math.floor(Math.max(0,s)/60)}:${String(Math.max(0,s)%60).padStart(2,'0')}`;
+function drawTimer(){ const el=$('#timer'); if(el){ el.textContent = fmt(tLeft); el.classList.toggle('end', tLeft<=0); } }
+function toggleTimer(){
+  if(tInt){ stopTimer(); return; }
+  $('#tStart').textContent = '⏸ Pausar';
+  tInt = setInterval(()=>{ tLeft--; drawTimer(); if(tLeft<=0) stopTimer(); }, 1000);
+}
+function stopTimer(){ if(tInt){ clearInterval(tInt); tInt=null; } const b=$('#tStart'); if(b) b.textContent='▶ Iniciar'; }
+
+/* ======================================================
+   RELATÓRIO
+   ====================================================== */
+function renderRep(){
+  const rows = QUESTIONS.map((q,i)=>{ const v=V(i); return {q, i, n1:sum(v.r1), n2:sum(v.r2), p1:pct(v.r1,q.correct), p2:pct(v.r2,q.correct)}; });
+  const used = rows.filter(r=>r.n1||r.n2);
+  const avg = k => used.length ? Math.round(used.reduce((s,r)=>s+r[k],0)/used.length) : 0;
+  const a1 = avg('p1'), a2 = avg('p2');
+  const turma = $('#turma').value || '—';
+  const d = new Date().toLocaleDateString('pt-BR');
+  const prog = Object.values(progress);
+  $('#rep').innerHTML = `
+    <div class="rep-head"><div><span class="pill">Turma ${turma} · ${d}</span><h2>📊 Relatório da turma</h2><p class="muted" style="font-weight:700;margin:4px 0 0">Instrução por Pares: acertos antes e depois da discussão entre colegas</p></div>
+    <div class="controls no-print" style="margin-left:auto"><button class="btn" onclick="try{window.print()}catch(e){}">🖨 Imprimir</button><button class="btn" id="zera">🗑 Zerar votos</button></div></div>
+    <div class="kpis">
+      <div class="card kpi"><div class="v">${a1}%</div><div class="l">média de acertos na 1ª votação</div></div>
+      <div class="card kpi"><div class="v" style="color:var(--ok)">${a2}%</div><div class="l">média de acertos na 2ª votação</div></div>
+      <div class="card kpi"><div class="v" style="color:${a2-a1>=0?'var(--ok)':'var(--bad)'}">${a2-a1>=0?'+':''}${a2-a1} p.p.</div><div class="l">variação após a discussão em pares</div></div>
+    </div>
+    <div class="card">
+      <div class="gbars">${rows.map(r=>`<div class="gb"><div class="pair"><div class="col c1" style="height:${r.p1}%"><b>${r.p1}%</b></div><div class="col c2" style="height:${r.p2}%"><b>${r.p2}%</b></div></div></div>`).join('')}</div>
+      <div class="gb-l">${rows.map(r=>`<div>P${r.i+1} · ${r.q.tag}</div>`).join('')}</div>
+      <div class="key"><span><i style="background:#A9B1D6"></i>acertos na 1ª votação</span><span><i style="background:var(--ok)"></i>acertos na 2ª votação</span></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <table><thead><tr><th>Pergunta</th><th>Conceito</th><th>Resposta</th><th>Votos (1ª / 2ª)</th><th>Acertos 1ª</th><th>Acertos 2ª</th><th>Variação</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td><b>P${r.i+1}</b> · ${r.q.tag}</td><td>${r.q.concept}</td><td><b>${LET[r.q.correct]}</b></td><td>${r.n1} / ${r.n2}</td><td>${r.p1}%</td><td>${r.p2}%</td><td class="delta ${r.p2-r.p1>0?'up':r.p2-r.p1<0?'down':''}">${r.n1||r.n2 ? (r.p2-r.p1>0?'+':'')+(r.p2-r.p1)+' p.p.' : '—'}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <p class="muted" style="font-weight:700;font-size:13px;margin-top:12px">Votos registrados por contagem de cartões (A, B, C, D). Nenhum nome ou dado pessoal de estudante é armazenado. Missões resolvidas neste computador: ${prog.length} de ${LEVELS.length} (${prog.filter(p=>p.trophy).length} 🏆).</p>`;
+}
+document.addEventListener('click', e=>{
+  if(e.target.id==='zera'){
+    if(!e.target.dataset.ok){ e.target.dataset.ok='1'; e.target.textContent='⚠️ Clique de novo para apagar'; return; }
+    votes={}; store.set('votes',votes); revealed={}; renderRep();
+  }
+});
+
+/* ======================================================
+   Navegação
+   ====================================================== */
+function show(v){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+v));
+  if(v==='pergunta') renderCT();
+  if(v==='relatorio') renderRep();
+  if(v==='missoes') requestAnimationFrame(()=>W.place());
+}
+document.querySelector('nav').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.v); });
+
+loadLevel(0);
+</script>
+</body>
+</html>
